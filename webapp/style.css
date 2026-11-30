@@ -1,0 +1,261 @@
+:root {
+  color-scheme: dark;
+  --bg: #0f1117;
+  --card-bg: #171a23;
+  --accent: #5eead4;
+  --accent-dim: #2dd4bf33;
+  --danger: #f87171;
+  --neutral: #3b3f4d;
+  --text: #e5e7eb;
+  --text-dim: #9ca3af;
+  --warn: #fb923c;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid #232733;
+}
+
+h1 { font-size: 1.1rem; margin: 0; }
+
+.controls { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+
+button {
+  background: var(--accent);
+  color: #0f1117;
+  border: none;
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+#simulateBtn { background: var(--neutral); color: var(--text); }
+#simulateBtn.active { background: var(--accent); color: #0f1117; }
+
+#resetBtn { background: var(--danger); }
+#resetGizmoBtn { background: var(--neutral); color: var(--text); }
+
+.status { font-size: 0.85rem; padding: 0.25rem 0.6rem; border-radius: 999px; }
+.status-connected { background: #14532d; color: #86efac; }
+.status-disconnected { background: #3f1d1d; color: #fca5a5; }
+.status-simulating { background: #1e3a5f; color: #93c5fd; }
+.status-unknown { background: #232733; color: var(--text-dim); }
+.status-paused { background: #3f2d1d; color: var(--warn); }
+
+.hidden { display: none !important; }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) 1fr;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+@media (max-width: 800px) {
+  main { grid-template-columns: 1fr; }
+}
+
+.cards {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.card {
+  background: var(--card-bg);
+  border: 1px solid #232733;
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.card h2 { margin: 0 0 0.5rem; font-size: 1rem; }
+.card p { margin: 0.15rem 0; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.card span { color: var(--text); font-size: 1.05rem; font-weight: 600; }
+
+#viewport {
+  min-height: 420px;
+  background: var(--card-bg);
+  border: 1px solid #232733;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+/* --- Detección de caídas ------------------------------------------------ */
+
+.fall-badge {
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.fall-warmup { background: #3f1d1d33; color: var(--text-dim); }
+.fall-idle { background: #14532d; color: #86efac; }
+.fall-free_fall { background: #7c2d12; color: var(--warn); }
+.fall-impact_confirm { background: #7c2d12; color: #fdba74; }
+.fall-fall_confirmed {
+  background: var(--danger);
+  color: #1a0505;
+  animation: pulse 0.6s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.card-events { grid-column: 1 / -1; }
+
+.event-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 160px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.35rem;
+}
+
+.event-log li {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  border-left: 3px solid var(--neutral);
+  padding: 0.15rem 0.6rem;
+}
+
+.event-log li.event-fall_confirmed {
+  color: var(--danger);
+  border-left-color: var(--danger);
+  font-weight: 700;
+}
+
+.event-log li.event-warn {
+  color: var(--warn);
+  border-left-color: var(--warn);
+}
+
+.fall-banner {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--danger);
+  color: #1a0505;
+  font-weight: 700;
+  animation: pulse 1s infinite;
+}
+
+.fall-banner button {
+  background: #1a0505;
+  color: var(--danger);
+  animation: none;
+}
+
+/* --- Panel de master (modo remoto por ESP-NOW) --------------------------- */
+
+.master-panel {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 1.5rem;
+  background: #12203a;
+  border-bottom: 1px solid #1e3a5f;
+  font-size: 0.9rem;
+}
+
+.link-dot { font-weight: 600; }
+.link-dot.link-paired { color: #86efac; }
+.link-dot.link-searching { color: var(--warn); }
+
+#toggleDebugBtn { background: var(--neutral); color: var(--text); }
+#toggleDebugBtn.active { background: var(--warn); color: #1a0505; }
+
+/* --- Grabador de sesiones (dataset) -------------------------------------- */
+
+.recorder-panel {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  background: #1a1424;
+  border-bottom: 1px solid #2e2340;
+  font-size: 0.9rem;
+}
+
+.rec-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+
+.recorder-panel label { display: flex; align-items: center; gap: 0.35rem; color: var(--text-dim); }
+
+.recorder-panel input[type="text"],
+.recorder-panel select {
+  background: var(--card-bg);
+  color: var(--text);
+  border: 1px solid var(--neutral);
+  border-radius: 0.4rem;
+  padding: 0.35rem 0.5rem;
+}
+
+#recParticipant { width: 6rem; }
+#recNotes { width: 14rem; }
+
+#recStartBtn { background: var(--danger); color: #1a0505; }
+#recStartBtn.recording { animation: pulse 1s infinite; }
+
+#recCancelBtn,
+#recDownloadIndexBtn,
+#recDownloadAllBtn,
+#recResetCountsBtn,
+.rec-takes button { background: var(--neutral); color: var(--text); }
+
+.rec-stats { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.rec-stats b { color: var(--text); }
+.rec-warn { color: var(--warn); font-weight: 600; }
+
+.rec-details summary { cursor: pointer; color: var(--text-dim); }
+
+.rec-progress {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0;
+  color: var(--text-dim);
+}
+
+.rec-progress span.done { color: #86efac; }
+
+.rec-takes {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.rec-takes li { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; color: var(--text-dim); }
+.rec-takes li.low-rate { color: var(--warn); }
+.rec-takes button { padding: 0.2rem 0.6rem; font-size: 0.8rem; }

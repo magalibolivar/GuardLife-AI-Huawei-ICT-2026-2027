@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MPU-6050 Live Viewer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="fallBanner" class="fall-banner hidden" role="alert">
+    <span id="fallBannerText">¡Caída confirmada!</span>
+    <button id="fallResetRemoteBtn" class="hidden">Reset alerta (remoto)</button>
+    <button id="fallBannerDismiss">Descartar (solo en pantalla)</button>
+  </div>
+
+  <header>
+    <h1>MPU-6050 Live Viewer</h1>
+    <div class="controls">
+      <button id="connectBtn">Conectar</button>
+      <button id="simulateBtn">Simular datos</button>
+      <button id="simulateFallBtn" disabled>Simular caída</button>
+      <button id="simulateSosBtn" disabled>Simular SOS</button>
+      <button id="resetBtn" disabled>Reset ESP32</button>
+      <button id="resetGizmoBtn">Centrar gizmo</button>
+      <span id="activeStatus" class="status status-unknown">--</span>
+      <span id="status" class="status status-disconnected">Desconectado</span>
+    </div>
+  </header>
+
+  <section id="masterPanel" class="master-panel hidden">
+    <span id="linkStatus" class="link-dot link-searching">🟠 Buscando pendant</span>
+    <button id="toggleActiveBtn">Activar / pausar detección</button>
+    <button id="toggleDebugBtn">Modo debug (100Hz): Off</button>
+  </section>
+
+  <section id="recorderPanel" class="recorder-panel" aria-label="Grabación de sesiones">
+    <div class="rec-row">
+      <strong>🎙️ Grabación de sesiones</strong>
+      <label>Participante <input type="text" id="recParticipant" placeholder="P01" maxlength="16" autocomplete="off" /></label>
+      <label>Actividad <select id="recLabel"></select></label>
+      <label>Notas <input type="text" id="recNotes" placeholder="opcional" maxlength="200" autocomplete="off" /></label>
+      <label class="rec-check"><input type="checkbox" id="recCountdown" checked /> Cuenta regresiva 3 s</label>
+      <label class="rec-check"><input type="checkbox" id="recAutoDownload" checked /> Descargar al detener</label>
+      <button id="recStartBtn">● Grabar</button>
+      <button id="recCancelBtn" class="hidden">Cancelar</button>
+    </div>
+    <div class="rec-row rec-stats">
+      <span id="recState" class="status status-unknown">Listo</span>
+      <span>Duración: <b id="recDuration">0.0</b> s</span>
+      <span>Muestras: <b id="recSamples">0</b></span>
+      <span>Tasa: <b id="recRate">--</b> Hz</span>
+      <span>Perdidas: <b id="recLost">0</b></span>
+      <span id="recWarn" class="rec-warn hidden"></span>
+    </div>
+    <details class="rec-details">
+      <summary>Progreso del participante y tomas de esta sesión</summary>
+      <div id="recProgress" class="rec-progress"></div>
+      <div class="rec-row">
+        <button id="recDownloadIndexBtn">Descargar índice</button>
+        <button id="recDownloadAllBtn">Descargar todas (un CSV)</button>
+        <button id="recResetCountsBtn">Poner contadores en cero</button>
+      </div>
+      <ul id="recTakes" class="rec-takes"></ul>
+    </details>
+  </section>
+
+  <main>
+    <section class="cards">
+      <article class="card">
+        <h2>🧭 Acelerómetro</h2>
+        <p><span id="ax">--</span> g &nbsp;(X)</p>
+        <p><span id="ay">--</span> g &nbsp;(Y)</p>
+        <p><span id="az">--</span> g &nbsp;(Z)</p>
+      </article>
+      <article class="card">
+        <h2>🌀 Giroscopio</h2>
+        <p><span id="gx">--</span> °/s (X)</p>
+        <p><span id="gy">--</span> °/s (Y)</p>
+        <p><span id="gz">--</span> °/s (Z)</p>
+      </article>
+      <article class="card">
+        <h2>🌡️ Temperatura</h2>
+        <p><span id="temp">--</span> °C</p>
+      </article>
+      <article class="card">
+        <h2>📶 Muestras</h2>
+        <p><span id="seq">--</span> recibidas</p>
+      </article>
+      <article class="card">
+        <h2>🚨 Detección de caídas</h2>
+        <p><span id="fallState" class="fall-badge fall-warmup">--</span></p>
+      </article>
+      <article class="card card-events">
+        <h2>📜 Eventos recientes</h2>
+        <ul id="eventLog" class="event-log"></ul>
+      </article>
+    </section>
+
+    <section id="viewport" aria-label="Orientación 3D"></section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

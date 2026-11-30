@@ -1,0 +1,78 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+.directory
+
+# Editors and local workspace files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.user
+*.workspace
+*.suo
+*.sln.docstates
+
+# Language servers and IDE caches
+.clangd/
+.ccls-cache/
+
+# ESP-IDF / CMake build outputs
+**/build/
+build/
+**/CMakeFiles/
+**/CMakeCache.txt
+**/cmake_install.cmake
+**/install_manifest.txt
+**/CTestTestfile.cmake
+**/compile_commands.json
+**/flasher_args.json
+**/sdkconfig
+**/sdkconfig.old
+**/managed_components/
+**/.espressif/
+
+# Generated binaries and objects
+*.bin
+*.elf
+*.map
+*.o
+*.a
+*.out
+*.exe
+
+# Python cache and virtual environments
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Development containers and environments
+.devcontainer/.env
+.devcontainer/venv/
+
+# Windows specific
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+# Dataset: datos crudos de terceros y salidas convertidas (pesados, no van al repo)
+dataset/raw/
+dataset/convertido/
+# tomas propias crudas (datos de personas: no van al repo)
+dataset/tomas/
+*.pkl
+
+# Paquetes generados por nube/make_packages.py
+nube/dist/

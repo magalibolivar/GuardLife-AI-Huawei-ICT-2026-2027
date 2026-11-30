@@ -1,0 +1,77 @@
+{
+  "hyperparameters": {
+    "epochs": 30,
+    "batch": 64,
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "dropout": 0.3,
+    "shift": 10,
+    "seed": 0
+  },
+  "fallalld": {
+    "collar": {
+      "recall": 0.5921,
+      "precision": 0.9797,
+      "f1": 0.7381,
+      "tp": 434,
+      "fn": 299,
+      "fp": 9,
+      "tn": 1550
+    },
+    "cnn": {
+      "recall": 0.8199,
+      "precision": 0.9601,
+      "f1": 0.8845,
+      "tp": 601,
+      "fn": 132,
+      "fp": 25,
+      "tn": 1534
+    },
+    "collar_o_cnn": {
+      "recall": 0.8226,
+      "precision": 0.9587,
+      "f1": 0.8855,
+      "tp": 603,
+      "fn": 130,
+      "fp": 26,
+      "tn": 1533
+    },
+    "arboles": {
+      "recall": 0.8308,
+      "precision": 0.9427,
+      "f1": 0.8832,
+      "tp": 609,
+      "fn": 124,
+      "fp": 37,
+      "tn": 1522
+    },
+    "collar_o_arboles": {
+      "recall": 0.8308,
+      "precision": 0.9398,
+      "f1": 0.882,
+      "tp": 609,
+      "fn": 124,
+      "fp": 39,
+      "tn": 1520
+    },
+    "promedio": {
+      "recall": 0.8336,
+      "precision": 0.9547,
+      "f1": 0.89,
+      "tp": 611,
+      "fn": 122,
+      "fp": 29,
+      "tn": 1530
+    },
+    "collar_o_promedio": {
+      "recall": 0.8349,
+      "precision": 0.9533,
+      "f1": 0.8902,
+      "tp": 612,
+      "fn": 121,
+      "fp": 30,
+      "tn": 1529
+    }
+  },
+  "nota": "Validación dejando una persona afuera, por ensayo, FallAllD cuello (2292 ensayos, 14 personas). 'collar_o_X' = política del sistema (alerta si el collar confirma o si la IA ve una caída). La red se entrena sin determinismo total en CPU: entre dos corridas el recall de la red sola varió entre 82,0 % y 82,7 %."
+}

@@ -1,0 +1,7 @@
+# Para entrenar y correr las pruebas de nube/
+numpy
+scikit-learn
+paho-mqtt>=2.0
+pyserial
+amqtt
+mcp>=1.9

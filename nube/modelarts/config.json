@@ -1,0 +1,37 @@
+{
+  "model_algorithm": "predict_analysis",
+  "model_type": "Scikit_Learn",
+  "runtime": "python3.6",
+  "metrics": {
+    "recall": 0.8349,
+    "precision": 0.9533,
+    "f1": 0.8902
+  },
+  "apis": [
+    {
+      "url": "/",
+      "method": "post",
+      "request": {
+        "Content-type": "application/json",
+        "data": {
+          "type": "object",
+          "properties": {
+            "window": {"type": "object"}
+          }
+        }
+      },
+      "response": {
+        "Content-type": "application/json",
+        "data": {
+          "type": "object",
+          "properties": {
+            "probability": {"type": "number"},
+            "threshold": {"type": "number"},
+            "decision": {"type": "object"}
+          }
+        }
+      }
+    }
+  ],
+  "dependencies": []
+}
