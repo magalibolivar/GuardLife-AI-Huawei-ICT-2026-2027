@@ -42,6 +42,7 @@ UNANSWERED = "unanswered"
 
 KIND_TITLES = {
     "fall_collar_live": "🚨 Posible caída: el collar la confirmó",
+    "fall_ai_edge": "🚨 Posible caída: la detectó la IA del collar (sin esperar a la nube)",
     "fall": "🚨 Caída detectada (el collar y la IA coinciden)",
     "fall_collar": "🚨 Posible caída (la confirmó el collar; la IA tiene dudas)",
     "fall_ai": "🚨 Posible caída (la detectó la IA; el collar no la confirmó)",
@@ -283,15 +284,17 @@ class Escalator:
     def resolve(self, inc_id: str, by: str) -> dict | None:
         return self._update(inc_id, by, RESOLVED, "🏁 {by} marcó como resuelta la alerta de {device}.")
 
-    def find_collar_incident(self, device: str, impact_ts_ms, max_delay_ms: int = 8000) -> dict | None:
-        """La alerta que abrió el collar al confirmar una caída (evento fall_confirmed), para
-        sumarle lo que dice la IA cuando llega la ventana de ese impacto."""
+    def find_collar_incident(self, device: str, impact_ts_ms, max_delay_ms: int = 8000,
+                             kinds: tuple[str, ...] | None = None) -> dict | None:
+        """La alerta que abrió el collar (evento fall_confirmed, o ai_fall si la detectó su IA),
+        para sumarle lo que dice la IA de la nube cuando llega la ventana de ese impacto."""
         if impact_ts_ms is None:
             return None
         now = self.clock()
         for inc in self.store.load().get("incidents", {}).values():
             ts = inc.get("collar_ts_ms")
             if (inc["device"] == device and ts is not None and 0 <= ts - impact_ts_ms <= max_delay_ms
+                    and (kinds is None or inc["kind"] in kinds)
                     and now - inc["created"] < DEDUPE_WINDOW_S):
                 return inc
         return None

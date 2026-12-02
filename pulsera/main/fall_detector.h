@@ -36,6 +36,9 @@ typedef enum {
     FALL_EVENT_FALL_CONFIRMED,
     FALL_EVENT_SOS, /* not produced by the fall detector: the SOS button (sos.c),
                        sharing the event channel so it travels like any other event */
+    FALL_EVENT_AI_FALL, /* not produced by the state machine either: the on-pendant model
+                           (edge_ai.c) saw a fall in an impact the state machine rejected
+                           (false_alarm_not_still). Latches like fall_confirmed. */
 } fall_event_type_t;
 
 typedef struct {
@@ -97,6 +100,13 @@ bool fall_detector_update(const mpu6050_data_t *sample, uint32_t ts_ms, fall_eve
  *        exposed so the module isn't a dead end for that future work.
  */
 void fall_detector_reset(void);
+
+/**
+ * @brief Latch FALL_CONFIRMED from outside the state machine (the on-pendant
+ *        model found a fall the thresholds rejected). Cleared by
+ *        fall_detector_reset(), exactly like a regular confirmed fall.
+ */
+void fall_detector_latch_confirmed(void);
 
 #ifdef __cplusplus
 }

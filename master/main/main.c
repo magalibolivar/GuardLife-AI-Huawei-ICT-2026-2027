@@ -53,6 +53,7 @@ static const char *event_name(uint8_t e)
     case 3: return "false_alarm_not_still";
     case 4: return "fall_confirmed";
     case 5: return "sos";
+    case 6: return "ai_fall";
     default: return "unknown";
     }
 }

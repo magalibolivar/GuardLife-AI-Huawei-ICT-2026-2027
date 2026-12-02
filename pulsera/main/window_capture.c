@@ -28,6 +28,7 @@ static uint16_t s_pre;         /* impact position inside the window */
 static uint32_t s_ts_ms;
 static uint8_t s_outcome;
 static uint16_t s_next_first;  /* window-relative index of the next fragment's first sample */
+static bool s_have_last;       /* s_start/s_total/s_pre describe a resolved window */
 
 static int16_t to_counts(float value, float lsb_per_unit)
 {
@@ -48,6 +49,7 @@ void window_capture_init(window_capture_send_fn send)
     s_written = 0;
     s_impact_pending = false;
     s_sending = false;
+    s_have_last = false;
     /* s_window_id keeps counting across re-arms so ids stay unique per boot. */
 }
 
@@ -82,6 +84,7 @@ static void start_window(uint8_t outcome)
     s_outcome = outcome;
     s_next_first = 0;
     s_sending = true;
+    s_have_last = true;
 }
 
 void window_capture_on_event(const fall_event_t *ev)
@@ -151,4 +154,24 @@ void window_capture_service(void)
 bool window_capture_busy(void)
 {
     return s_sending || s_impact_pending;
+}
+
+bool window_capture_copy_last(int16_t (*dst)[6], uint16_t *n_out, uint16_t *pre_out, uint32_t *impact_ts_ms_out)
+{
+    if (!s_have_last || dst == NULL || s_written - s_start > WINDOW_CAPTURE_RING_SAMPLES) {
+        return false;
+    }
+    for (uint16_t i = 0; i < s_total; i++) {
+        memcpy(dst[i], s_ring[(s_start + i) % WINDOW_CAPTURE_RING_SAMPLES], sizeof(dst[i]));
+    }
+    if (n_out) {
+        *n_out = s_total;
+    }
+    if (pre_out) {
+        *pre_out = s_pre;
+    }
+    if (impact_ts_ms_out) {
+        *impact_ts_ms_out = s_ts_ms;
+    }
+    return true;
 }

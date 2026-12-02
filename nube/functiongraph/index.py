@@ -211,12 +211,14 @@ def handler(event, context):
                        "incident": inc["id"] if inc else None, "duplicate": bool(esc) and inc is None,
                        "latency_ms": round((time.time() - t0) * 1000, 1)})
 
-    if kind == "event" and content.get("event") == "fall_confirmed":
-        # El collar confirmó: se avisa ya; la ventana llega después y la IA suma una nota
+    if kind == "event" and content.get("event") in ("fall_confirmed", "ai_fall"):
+        # El collar confirmó (sus reglas o su IA): se avisa ya; la ventana llega después y la IA suma una nota
         rec = history.record(content, device)
         esc = _escalator(context)
         out = on_collar_fall(esc, device, content, rec["id"]) if esc else {"incident": None}
-        return _reply({"device_id": device, "type": "fall_confirmed", "action": "alert_collar_live", **out,
+        edge = content.get("event") == "ai_fall"
+        return _reply({"device_id": device, "type": content.get("event"),
+                       "action": "alert_collar_ai_live" if edge else "alert_collar_live", **out,
                        "latency_ms": round((time.time() - t0) * 1000, 1)})
 
     if kind != "window":

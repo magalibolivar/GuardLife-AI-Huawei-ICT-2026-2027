@@ -44,3 +44,32 @@ gcc -std=c11 -Wall -Wextra -Werror -Itests_host/stubs -Ipulsera/main \
 ```
 
 Correr esto cada vez que se toque `button_logic.c`, `sos.c` o `power_button.c`.
+
+## IA en el collar (edge_ai.c)
+
+`test_edge_ai.py` compila `pulsera/main/edge_ai.c` (la red de MindSpore portada a C) y la
+compara con la red de la nube (`nube/guardlife_ai/cnn.py`) sobre las mismas ventanas, pasadas
+a cuentas int16 como las guarda el collar. Sin argumentos usa 12 ventanas guardadas en
+`edge_ai_vectors.dat` (6 caídas, 6 no caídas); con el dataset, las 1.732 de FallAllD.
+
+```
+python tests_host/test_edge_ai.py
+python tests_host/test_edge_ai.py dataset/convertido/fallalld_neck_full_100hz.npz
+```
+
+Último resultado: 1.734 ventanas (las de FallAllD más 2 recortadas), diferencia máxima de
+probabilidad 4,2·10⁻⁷, 0 decisiones distintas, 173.328 multiplicaciones por ventana.
+
+`test_edge_ai_capture.c` prueba que la ventana que recibe la IA del collar
+(`window_capture_copy_last`) sea exactamente la que sale por radio, y que no se use una
+ventana ya pisada en el anillo:
+
+```
+gcc -std=c11 -Wall -Wextra -Werror -Itests_host/stubs -Ipulsera/main \
+    tests_host/test_edge_ai_capture.c pulsera/main/window_capture.c pulsera/main/edge_ai.c -lm \
+    -o test_edge_ai_capture
+./test_edge_ai_capture
+```
+
+Correr las dos cada vez que se toque `edge_ai.c`, `window_capture.c` o se reentrene la red
+(después de `nube/entrenamiento/export_cnn_c.py`).

@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover
     ZoneInfo = None
 
 # Eventos del collar que le importan al cuidador (los intermedios de la máquina de estados no)
-MAIN_EVENTS = {"fall_confirmed", "sos"}
+MAIN_EVENTS = {"fall_confirmed", "ai_fall", "sos"}
 ACTION_TEXT = {"alert": "alerta: el collar y la IA coinciden en que fue una caída",
                "alert_collar": "alerta: la confirmó el collar (la IA la veía dudosa)",
                "alert_ai": "alerta: la detectó la IA (el collar no la había confirmado)",
@@ -110,6 +110,8 @@ class GuardLifeTools:
                 ai += f" (probabilidad {inc['ai_probability']:.0%})"
         elif inc["kind"] == "fall_collar_live":
             ai = "todavía sin análisis de la IA (no llegó la ventana)"
+        elif inc["kind"] == "fall_ai_edge":
+            ai = "la detectó la IA del collar; la de la nube todavía no la revisó"
         return {"id": inc["id"], "tipo": KIND_TITLES.get(inc["kind"], inc["kind"]), "dispositivo": inc["device"],
                 "creada": fmt_time(inc["created"]), "estado": STATE_TEXT.get(inc["state"], inc["state"]),
                 **({"ia": ai} if ai else {}),
@@ -125,6 +127,8 @@ class GuardLifeTools:
             out.update(tipo="SOS (botón del collar)")
         elif r["type"] == "event" and r.get("event") == "fall_confirmed":
             out.update(tipo="el collar confirmó una caída (máquina de estados, antes de la IA)")
+        elif r["type"] == "event" and r.get("event") == "ai_fall":
+            out.update(tipo="la IA del collar detectó una caída que sus reglas habían descartado")
         elif r["type"] == "event":
             out.update(tipo=f"evento del collar: {r.get('event')}")
         elif r["type"] == "link":
@@ -246,6 +250,7 @@ class GuardLifeTools:
             "alertas_solo_ia": sum(1 for r in dec if r["action"] == "alert_ai"),
             "alertas_sin_verificar": sum(1 for r in dec if r["action"] == "alert_unverified"),
             "impactos_sin_alerta": sum(1 for r in dec if r["action"] == "no_alert"),
+            "alertas_de_la_ia_del_collar": sum(1 for r in recs if r["type"] == "event" and r.get("event") == "ai_fall"),
             "sos": sum(1 for r in recs if r["type"] == "event" and r.get("event") == "sos"),
             "cortes_de_enlace": sum(1 for r in recs if r["type"] == "link" and not r.get("paired")),
             "pausas_de_deteccion": sum(1 for r in recs if r["type"] == "status" and not r.get("active")),

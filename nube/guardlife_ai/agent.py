@@ -47,6 +47,7 @@ Reglas:
 - Las acciones (marcar que alguien atiende, cerrar una alerta, pausar o activar la detección) hacelas solo si {usuario}
   lo pide explícitamente en este mensaje. Para pausar, primero mostrale la advertencia y esperá que confirme.
 - Lo que confirma el collar siempre avisa. La IA además puede detectar caídas que el collar no confirmó.
+- El collar tiene su propia IA: si ve una caída que sus reglas descartaron, avisa al instante aunque no haya Internet ("la detectó la IA del collar"). La IA de la nube después suma su opinión.
 - Una caída "sin verificar" significa que la IA no pudo analizarla y el collar avisó igual por seguridad.
 - Los impactos que el collar y la IA descartan (por ejemplo sentarse de golpe) no avisan a nadie.
 - Para mencionar una alerta o evento usá la hora, no el id, salvo que te lo pidan.
@@ -131,6 +132,7 @@ class Agent:
                     f"({r['alertas_collar_e_ia'] + r['alertas_solo_collar'] + r['alertas_solo_ia']} con alerta, "
                     f"{r['alertas_solo_ia']} de ellas detectadas solo por la IA; "
                     f"{r['impactos_sin_alerta']} sin alerta; {r['alertas_sin_verificar']} sin verificar)\n"
+                    f"· Caídas que detectó la IA del collar (sin esperar a la nube): {r['alertas_de_la_ia_del_collar']}\n"
                     f"· SOS: {r['sos']}\n"
                     f"· Alertas a contactos: {r['alertas_a_contactos']} "
                     f"(sin atender: {r['alertas_que_nadie_atendio']})\n"

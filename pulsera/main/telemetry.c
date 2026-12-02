@@ -19,6 +19,7 @@ typedef enum {
     TELEMETRY_MSG_SAMPLE,
     TELEMETRY_MSG_EVENT,
     TELEMETRY_MSG_STATUS,
+    TELEMETRY_MSG_EDGE_AI,
 } telemetry_msg_type_t;
 
 typedef struct {
@@ -28,6 +29,10 @@ typedef struct {
     fall_state_t sample_fall_state; /* valid when type == SAMPLE */
     fall_event_t event;           /* valid when type == EVENT */
     bool active;                  /* valid when type == STATUS */
+    float ai_probability;         /* valid when type == EDGE_AI */
+    bool ai_fall;                 /* valid when type == EDGE_AI */
+    uint32_t ai_impact_ts_ms;     /* valid when type == EDGE_AI */
+    uint32_t ai_elapsed_us;       /* valid when type == EDGE_AI */
 } telemetry_msg_t;
 
 static const char *TAG = "telemetry";
@@ -54,6 +59,7 @@ static const char *fall_event_name(fall_event_type_t t)
     case FALL_EVENT_FALSE_ALARM_NOT_STILL: return "false_alarm_not_still";
     case FALL_EVENT_FALL_CONFIRMED: return "fall_confirmed";
     case FALL_EVENT_SOS: return "sos";
+    case FALL_EVENT_AI_FALL: return "ai_fall";
     }
     return "unknown";
 }
@@ -111,10 +117,17 @@ static void print_event(const fall_event_t *ev)
         printf("{\"type\":\"event\",\"event\":\"%s\",\"state\":\"%s\",\"ts_ms\":%" PRIu32 "}\n",
                event_name, state_name, ev->ts_ms);
         break;
+    case FALL_EVENT_AI_FALL:
+        printf("{\"type\":\"event\",\"event\":\"%s\",\"state\":\"%s\",\"ts_ms\":%" PRIu32
+               ",\"tilt_change_deg\":%.1f,\"peak_impact_svm_g\":%.2f,\"peak_gyro_dps\":%.1f}\n",
+               event_name, state_name, ev->ts_ms, ev->tilt_change_deg, ev->peak_impact_svm_g, ev->peak_gyro_dps);
+        break;
     }
 
     if (ev->type == FALL_EVENT_SOS) {
         ESP_LOGE(TAG, "SOS (button held)");
+    } else if (ev->type == FALL_EVENT_AI_FALL) {
+        ESP_LOGE(TAG, "FALL DETECTED BY THE ON-PENDANT AI (state machine had rejected it)");
     } else if (ev->type == FALL_EVENT_FALL_CONFIRMED) {
         ESP_LOGE(TAG, "FALL CONFIRMED (impact=%.2fg tilt=%.1fdeg peak_gyro=%.1fdps)",
                  ev->peak_impact_svm_g, ev->tilt_change_deg, ev->peak_gyro_dps);
@@ -144,6 +157,12 @@ static void telemetry_task(void *arg)
                 break;
             case TELEMETRY_MSG_STATUS:
                 print_status(msg.active);
+                break;
+            case TELEMETRY_MSG_EDGE_AI:
+                printf("{\"type\":\"edge_ai\",\"impact_ts_ms\":%" PRIu32 ",\"probability\":%.3f,"
+                       "\"fall\":%s,\"elapsed_ms\":%.1f}\n",
+                       msg.ai_impact_ts_ms, msg.ai_probability, msg.ai_fall ? "true" : "false",
+                       msg.ai_elapsed_us / 1000.0);
                 break;
             }
         }
@@ -196,6 +215,21 @@ void telemetry_send_status(bool active)
     telemetry_msg_t msg = {
         .type = TELEMETRY_MSG_STATUS,
         .active = active,
+    };
+    xQueueSend(s_queue, &msg, pdMS_TO_TICKS(20));
+}
+
+void telemetry_send_edge_ai(float probability, bool fall, uint32_t impact_ts_ms, uint32_t elapsed_us)
+{
+    if (!s_queue) {
+        return;
+    }
+    telemetry_msg_t msg = {
+        .type = TELEMETRY_MSG_EDGE_AI,
+        .ai_probability = probability,
+        .ai_fall = fall,
+        .ai_impact_ts_ms = impact_ts_ms,
+        .ai_elapsed_us = elapsed_us,
     };
     xQueueSend(s_queue, &msg, pdMS_TO_TICKS(20));
 }

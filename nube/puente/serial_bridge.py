@@ -180,6 +180,16 @@ def _alert(kind: str, device: str, key: str, text: str, detail: str, escalator: 
     return {"telegram": send_telegram(os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID"), text)}
 
 
+_edge_alerts: dict[str, list] = {}  # ts_ms de los ai_fall ya avisados (modo sin contactos)
+
+
+def _edge_already_alerted(device: str, impact_ts_ms, max_delay_ms: int = 8000) -> bool:
+    """Sin escalador: que la ventana no repita el aviso que ya dio la IA del collar."""
+    if impact_ts_ms is None:
+        return False
+    return any(ts is not None and 0 <= ts - impact_ts_ms <= max_delay_ms for ts in _edge_alerts.get(device, []))
+
+
 def handle(msg: dict, args, iotda: IotdaClient | None, log, escalator: Escalator | None = None,
            history=None) -> dict | None:
     kind = msg.get("type")
@@ -204,17 +214,23 @@ def handle(msg: dict, args, iotda: IotdaClient | None, log, escalator: Escalator
 
     rec = history.record(msg, device) if history is not None and kind in RECORDED_TYPES else None
 
-    if kind == "event" and msg.get("event") == "fall_confirmed":
+    if kind == "event" and msg.get("event") in ("fall_confirmed", "ai_fall"):
         if not decide_here:
             return None  # lo atiende FunctionGraph
-        # El collar confirmó: se avisa ya, sin esperar a la IA (la ventana llega después y suma una nota)
-        line = {"event": "fall_confirmed", "ts_ms": msg.get("ts_ms"), "action": "alert_collar_live",
-                "published_to_iotda": published}
-        text = f"🚨 Posible caída: el collar la confirmó\nDispositivo: {device}"
+        # El collar confirmó (sus reglas o su IA): se avisa ya, sin esperar a la nube
+        # (la ventana llega después y la IA de la nube suma una nota)
+        edge = msg.get("event") == "ai_fall"
+        if edge:
+            _edge_alerts.setdefault(device, []).append(msg.get("ts_ms"))
+        line = {"event": msg.get("event"), "ts_ms": msg.get("ts_ms"),
+                "action": "alert_collar_ai_live" if edge else "alert_collar_live", "published_to_iotda": published}
+        text = (f"🚨 Posible caída: la detectó la IA del collar\nDispositivo: {device}" if edge
+                else f"🚨 Posible caída: el collar la confirmó\nDispositivo: {device}")
         if escalator is not None:
             line.update(on_collar_fall(escalator, device, msg, rec["id"] if rec else None))
         else:
-            line.update(_alert("fall_collar_live", device, f"{device}:fall:{msg.get('ts_ms')}", text, "", None))
+            line.update(_alert("fall_ai_edge" if edge else "fall_collar_live", device,
+                               f"{device}:fall:{msg.get('ts_ms')}", text, "", None))
         print(text, file=sys.stderr)
         log(line)
         return line
@@ -231,7 +247,8 @@ def handle(msg: dict, args, iotda: IotdaClient | None, log, escalator: Escalator
         if escalator is not None:
             line.update(on_window_decision(escalator, device, msg, decision, result["window_id"],
                                            drec["id"] if drec else None))
-        elif decision.notify and decision.collar_outcome != "fall_confirmed":
+        elif (decision.notify and decision.collar_outcome != "fall_confirmed"
+              and not _edge_already_alerted(device, msg.get("impact_ts_ms"))):
             text = alert_text(decision, device, result["window_id"])
             line.update(_alert(kind_for_decision(decision.action), device, window_key(device, msg), text,
                                decision.reason, None))

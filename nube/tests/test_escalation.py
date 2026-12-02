@@ -198,6 +198,31 @@ def test_alert_flow():
     r5 = on_window_decision(esc, "c", win5, decide(0.2, "false_alarm_not_still", 0.5), 11)
     check("los dos la descartan: sin alerta", r5["incident"] is None and len(esc.incidents()) == n_inc + 2)
 
+    # IA del collar (edge_ai.c): avisa al instante; la nube suma su nota y nunca la apaga
+    n_inc = len(esc.incidents())
+    ai_ev = {"type": "event", "event": "ai_fall", "ts_ms": 212500}
+    r6 = on_collar_fall(esc, "c", ai_ev)
+    inc6 = esc.get(r6["incident"])
+    check("ai_fall del collar: alerta al instante con su propio título",
+          inc6["kind"] == "fall_ai_edge" and "IA del collar" in out.msgs[-1]["text"] and r6["alert"] == "collar_ai")
+    n = len(out.msgs)
+    win6 = {"type": "window", "id": 12, "impact_ts_ms": 210000, "outcome": "false_alarm_not_still"}
+    a6 = on_window_decision(esc, "c", win6, decide(0.9, "false_alarm_not_still", 0.5), 12)
+    check("la ventana de ese impacto anota la alerta del collar (no abre otra)",
+          a6.get("annotated") and a6["incident"] == r6["incident"] and len(esc.incidents()) == n_inc + 1
+          and "coincide con la del collar" in out.msgs[n]["text"])
+    ai_ev2 = {"type": "event", "event": "ai_fall", "ts_ms": 252500}
+    r7 = on_collar_fall(esc, "c", ai_ev2)
+    win7 = {"type": "window", "id": 13, "impact_ts_ms": 250000, "outcome": "false_alarm_not_still"}
+    a7 = on_window_decision(esc, "c", win7, decide(0.1, "false_alarm_not_still", 0.5), 13)
+    check("la nube la ve dudosa: la alerta de la IA del collar sigue abierta (no se silencia)",
+          a7.get("annotated") and esc.get(r7["incident"])["state"] == "open"
+          and "dudosa" in out.msgs[-1]["text"] and esc.get(r7["incident"])["ai_action"] == "no_alert")
+    win8 = {"type": "window", "id": 14, "impact_ts_ms": 290000, "outcome": "fall_confirmed"}
+    r8 = on_window_decision(esc, "c", win8, decide(0.9, "fall_confirmed", 0.5), 14)
+    check("una ventana confirmada no se pega a una alerta de la IA del collar",
+          not r8.get("annotated") and r8["incident"] not in (r6["incident"], r7["incident"]))
+
 
 def test_file_store():
     with tempfile.TemporaryDirectory() as d:
@@ -245,6 +270,19 @@ def test_bridge():
     check("puente: 'Resuelto' manda reset_alert al Master", sent == [{"cmd": "reset_alert"}])
     serial_bridge.on_button(esc, dict(cb, data=f"ack:{inc_id}"), sent.append, logged.append)
     check("puente: 'Lo atiendo' no resetea el collar", sent == [{"cmd": "reset_alert"}])
+
+    # ai_fall (IA del collar): el puente avisa al instante, también sin contactos y sin repetir con la ventana
+    n = len(out.msgs)
+    r = serial_bridge.handle({"type": "event", "event": "ai_fall", "state": "fall_confirmed", "ts_ms": 302500},
+                             args, None, logged.append, esc)
+    check("puente: ai_fall abre la alerta de la IA del collar al instante",
+          r and r["action"] == "alert_collar_ai_live" and r["incident"] and len(out.msgs) == n + 1)
+    serial_bridge._edge_alerts.clear()
+    serial_bridge.send_telegram = lambda *a, **k: {"sent": True}
+    r = serial_bridge.handle({"type": "event", "event": "ai_fall", "state": "fall_confirmed", "ts_ms": 402500},
+                             args, None, logged.append, None)
+    check("puente sin contactos: ai_fall avisa y queda anotado", r is not None and serial_bridge._edge_already_alerted(
+        "collar-1", 400000) and not serial_bridge._edge_already_alerted("collar-1", 300000))
 
 
 class FakeContext:
@@ -306,6 +344,13 @@ def test_functiongraph():
             rf = json.loads(index.handler(fc, ctx)["body"])
             check("FunctionGraph: el evento del collar abre la alerta al instante",
                   rf["action"] == "alert_collar_live" and rf["incident"] and len(out.msgs) == n + 1)
+            fa = {"resource": "device.message", "notify_data": {
+                "header": {"device_id": "collar-1"},
+                "body": {"name": "event", "content": {"type": "event", "event": "ai_fall",
+                                                      "state": "fall_confirmed", "ts_ms": 9500}}}}
+            ra = json.loads(index.handler(fa, ctx)["body"])
+            check("FunctionGraph: ai_fall de la IA del collar abre la alerta al instante",
+                  ra["action"] == "alert_collar_ai_live" and ra["incident"] and len(out.msgs) == n + 2)
 
     finally:
         index.telegram_sender = real_sender

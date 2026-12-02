@@ -50,6 +50,13 @@ void telemetry_send_event(const fall_event_t *event);
  */
 void telemetry_send_status(bool active);
 
+/**
+ * @brief Queue a "type":"edge_ai" line with what the on-pendant model said
+ *        about an impact the state machine rejected (USB serial only; the
+ *        ESP-NOW side only gets the ai_fall event when it's a fall).
+ */
+void telemetry_send_edge_ai(float probability, bool fall, uint32_t impact_ts_ms, uint32_t elapsed_us);
+
 #ifdef __cplusplus
 }
 #endif

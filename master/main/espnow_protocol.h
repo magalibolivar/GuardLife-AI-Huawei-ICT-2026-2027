@@ -74,7 +74,9 @@ typedef enum {
  * event (gl_event_t.event) mirrors fall_event_type_t the same way:
  *   0=free_fall_suspected  1=impact_detected  2=false_alarm_freefall_timeout
  *   3=false_alarm_not_still  4=fall_confirmed  5=sos (SOS button; repeated
- *   3 times with the same ts_ms -- deduplicate by it)
+ *   3 times with the same ts_ms -- deduplicate by it)  6=ai_fall (the
+ *   on-pendant model saw a fall in an impact the state machine rejected;
+ *   same fields and ts_ms as that false_alarm_not_still, latches like 4)
  */
 
 #pragma pack(push, 1)

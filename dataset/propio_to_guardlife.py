@@ -8,6 +8,7 @@ Lee todos los CSV de una o varias carpetas (o ZIP) y arma:
   take_id, participant, label, group ("caida" | "cotidiana" | "trampa" | "otra"), file
   is_fall    1 si la etiqueta empieza con "caida_"
   firmware_confirmed  1 si el collar mandó fall_confirmed durante la toma (lo que hizo el firmware de verdad)
+  firmware_ai_fall    1 si la IA del collar (edge_ai.c) mandó ai_fall durante la toma
   firmware_events     los eventos del collar en la toma, en JSON
   firmware_latched    1 si el collar ya estaba trabado en fall_confirmed al empezar (faltó reset)
   lost, gap_max       muestras perdidas por radio (rellenadas) y el hueco más largo
@@ -190,6 +191,8 @@ def convert(paths: list[Path]) -> tuple[dict, list[str]]:
         "is_fall": np.array([int(group_of(t["label"]) == "caida") for t in takes], np.int8),
         "source_file": np.array([t["file"] for t in takes]),
         "firmware_confirmed": np.array(fw_conf, np.int8),
+        "firmware_ai_fall": np.array([int(any(e["event"] == "ai_fall" for e in t["events"])) for t in takes],
+                                     np.int8),
         "firmware_latched": np.array([int(t["fw_latched"]) for t in takes], np.int8),
         "firmware_events": np.array([json.dumps(t["events"], ensure_ascii=False) for t in takes]),
         "lost": np.array([t["lost"] for t in takes], np.int64),

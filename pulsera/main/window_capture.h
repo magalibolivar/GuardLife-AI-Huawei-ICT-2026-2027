@@ -57,6 +57,21 @@ void window_capture_service(void);
 /** @brief True while a window is waiting to be sent or being sent. */
 bool window_capture_busy(void);
 
+/**
+ * @brief Copy the last resolved window (the one window_capture_on_event() just
+ *        queued for sending) so the on-pendant model can classify it.
+ *
+ * Call it right after window_capture_on_event() reports a resolution: the
+ * samples are still in the ring. Returns false if there is no window or its
+ * samples were already overwritten.
+ *
+ * @param dst      at least GL_WINDOW_TOTAL_SAMPLES rows.
+ * @param n_out    samples copied.
+ * @param pre_out  impact position inside the copy.
+ * @param impact_ts_ms_out  pendant uptime at the impact sample.
+ */
+bool window_capture_copy_last(int16_t (*dst)[6], uint16_t *n_out, uint16_t *pre_out, uint32_t *impact_ts_ms_out);
+
 #ifdef __cplusplus
 }
 #endif

@@ -157,6 +157,12 @@ void fall_detector_reset(void)
     s_freefall_under_count = 0;
 }
 
+void fall_detector_latch_confirmed(void)
+{
+    s_state = FALL_STATE_FALL_CONFIRMED;
+    s_freefall_under_count = 0;
+}
+
 bool fall_detector_update(const mpu6050_data_t *sample, uint32_t ts_ms, fall_event_t *event_out)
 {
     float acc_vec[3] = { sample->accel_x_g, sample->accel_y_g, sample->accel_z_g };

@@ -276,7 +276,7 @@ function handleEvent(evt) {
   }
   recorder.onEvent(evt);
   logEvent(evt);
-  if (evt.event === "fall_confirmed") showFallBanner(evt);
+  if (evt.event === "fall_confirmed" || evt.event === "ai_fall") showFallBanner(evt);
   if (evt.event === "sos") showSosBanner();
 }
 
@@ -284,7 +284,7 @@ function logEvent(evt) {
   const li = document.createElement("li");
   const time = new Date().toLocaleTimeString();
   li.textContent = `${time} — ${evt.event} (${evt.state})`;
-  li.className = evt.event === "fall_confirmed" || evt.event === "sos" ? "event-fall_confirmed"
+  li.className = evt.event === "fall_confirmed" || evt.event === "ai_fall" || evt.event === "sos" ? "event-fall_confirmed"
     : evt.event.startsWith("false_alarm") || evt.event === "window_incomplete" ? "event-warn" : "";
   els.eventLog.appendChild(li);
   while (els.eventLog.children.length > 20) {
@@ -294,8 +294,11 @@ function logEvent(evt) {
 }
 
 function showFallBanner(evt) {
+  const ai = evt.event === "ai_fall"; // la IA del collar la vio aunque las reglas la descartaron
+  const impact = evt.impact_svm_g ?? evt.peak_impact_svm_g;
   fallBannerText.textContent =
-    `¡Caída confirmada! impacto: ${evt.impact_svm_g?.toFixed(2)}g · ` +
+    (ai ? "¡Caída detectada por la IA del collar! " : "¡Caída confirmada! ") +
+    `impacto: ${impact?.toFixed(2)}g · ` +
     `giro pico: ${evt.peak_gyro_dps?.toFixed(0)}°/s · ` +
     `cambio de inclinación: ${evt.tilt_change_deg?.toFixed(0)}°`;
   fallResetRemoteBtn.classList.toggle("hidden", !isMaster);

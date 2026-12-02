@@ -27,9 +27,21 @@ silencia; la IA suma las caídas que el collar deja pasar.
 | Confirmó la caída | Probabilidad ≥ 0,5 | La misma alerta recibe la nota «la IA coincide» |
 | Confirmó la caída | Probabilidad < 0,5 | Nota «la IA la ve dudosa»; la alerta sigue abierta |
 | Confirmó la caída | No responde | Nota «la IA no pudo analizarla» |
+| La descartó, pero **la IA del collar** ve una caída | — | Alerta **al instante** desde el collar (evento `ai_fall`), sin esperar a la nube ni a Internet |
+| La descartó y avisó su IA | Lo que diga la nube | La misma alerta recibe la nota de la IA de la nube; aunque la vea dudosa, no se apaga |
 | La descartó | Probabilidad ≥ 0,5 | Alerta propia de la IA («la detectó la IA») |
 | La descartó | Probabilidad < 0,5 o no responde | Sin alerta; queda registrado |
 | SOS (botón) | — | Siempre alerta |
+
+**IA en el collar** (`pulsera/main/edge_ai.c`): la misma red de MindSpore corre dentro del
+ESP32-C3 (2.729 parámetros, 11 KB de flash, 173.328 multiplicaciones por ventana, en una tarea de
+baja prioridad para no frenar el muestreo). Revisa cada impacto que las reglas descartan; si ve
+una caída, el collar se traba en alerta y manda `ai_fall`. Da la misma probabilidad que la red
+de la nube (diferencia máxima 4·10⁻⁷ en las 1.732 ventanas de FallAllD, `tests_host/test_edge_ai.py`).
+En el collar decide la red sola, así que su resultado es la fila «Collar o red» de la tabla de
+abajo (82,3 % de recall, 26 falsas alarmas), **también sin Internet**. La nube usa el promedio
+de los dos modelos. El tiempo real en el ESP32-C3 sale en la línea `edge_ai` del USB
+(`elapsed_ms`); falta medirlo en el collar.
 
 Sin Internet en la casa, el collar detecta igual y su LED queda en alerta, pero el aviso no
 puede salir: el puente lo deja pendiente, lo reintenta cada 30 s y, al volver la conexión,
@@ -101,6 +113,8 @@ Reentrenar la red con MindSpore (en la PC, Python 3.9 a 3.11, unos 15 min en CPU
 pip install mindspore "numpy<2" scikit-learn
 python nube/entrenamiento/train_cnn_mindspore.py --data_url dataset/convertido --train_url salida/
 # copiar salida/cnn.json a nube/guardlife_ai/ y salida/cnn.mindir a nube/modelarts/
+python nube/entrenamiento/export_cnn_c.py      # y los pesos al collar (pulsera/main/edge_ai_weights.h)
+python tests_host/test_edge_ai.py dataset/convertido/fallalld_neck_full_100hz.npz
 ```
 
 O como **trabajo de entrenamiento en ModelArts** (así el entrenamiento también corre en Huawei Cloud):
@@ -300,7 +314,7 @@ Genera ventanas con el código C real del collar y del Master, y prueba:
 - la publicación MQTT contra un broker local;
 - el respaldo sin conexión.
 
-Último resultado: 16 de 16, 9 de 9, 45 de 45, 44 de 44 y 10 de 10.
+Último resultado: 16 de 16, 9 de 9, 52 de 52, 44 de 44 y 10 de 10.
 
 ## Pendiente
 

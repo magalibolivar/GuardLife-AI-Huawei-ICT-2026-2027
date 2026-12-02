@@ -90,12 +90,21 @@ just duplicate the mapping):
 | false_alarm_not_still | 3 |
 | fall_confirmed | 4 |
 | sos | 5 |
+| ai_fall | 6 |
 
 `sos` (5) is not a fall-detector transition: it's the SOS button (hold 3 s, `main/sos.c`). It
 travels as a regular `GL_MSG_EVENT` with `peak_*`/`tilt` = 0, `fall_state` = whatever state the
 detector was in, and is **sent 3 times, 1 s apart, with the same `ts_ms`** (ESP-NOW has no
 delivery guarantee). Receivers deduplicate by `ts_ms`. It works even while detection is paused
 and stays latched (LED in alert mode) until `GL_CMD_RESET_ALERT`.
+
+`ai_fall` (6) is not a state-machine transition either: it's the on-pendant model (`main/edge_ai.c`,
+the same MindSpore CNN the cloud serves) classifying the window of an impact the state machine
+rejected (`false_alarm_not_still`) as a fall. It reuses that event's `ts_ms`, `peak_*` and `tilt`
+(so receivers can match it with the window, whose `impact_ts_ms` is 0-8 s earlier), comes with
+`state_after` = 4 and latches exactly like `fall_confirmed`: LED in alert mode until
+`GL_CMD_RESET_ALERT`. It arrives a few tens of ms after the `false_alarm_not_still` (the model runs
+in a background task). Same packet size as every other event: no protocol version change.
 
 These line up with the string names already used in the existing UART JSON contract
 (`WEBAPP_COMPANION.md` section 3/3.1) if the master wants to re-emit matching JSON for the webapp.
@@ -143,6 +152,7 @@ set it via `GL_CMD_SET_DEBUG_MODE`, and by then announcing has already stopped.
 - `GL_MSG_EVENT`: sent immediately (never decimated) on every fall-detector phase transition —
   same events as `WEBAPP_COMPANION.md` section 3.1, same field meanings.
 - `GL_MSG_EVENT` with `event` = 5 (`sos`): SOS button, see the mapping table in section 2.
+- `GL_MSG_EVENT` with `event` = 6 (`ai_fall`): fall found by the on-pendant model, see section 2.
 - `GL_MSG_STATUS`: sent whenever `active` changes (short button press or `GL_CMD_SET_ACTIVE`).
 - `GL_MSG_WINDOW_FRAG` (v2): fragments of the signal window around each impact -- section 8.
 

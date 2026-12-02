@@ -6,6 +6,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <inttypes.h>
 #include <stdio.h>
 
 #include "esp_err.h"
@@ -13,6 +14,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "edge_ai_task.h"
 #include "espnow_link.h"
 #include "fall_detector.h"
 #include "mpu6050.h"
@@ -25,6 +27,10 @@
 #define SAMPLE_PERIOD_MS 10       /* ~100Hz, matches CONFIG_FREERTOS_HZ=100 */
 #define TELEMETRY_DECIMATION 10   /* print/emit "sample" telemetry at ~10Hz */
 
+/* The sampling loop must win over the edge-AI task (edge_ai_task.c), which
+ * runs at idle+1 and takes tens of ms per window. */
+#define MAIN_LOOP_PRIORITY (tskIDLE_PRIORITY + 3)
+
 /*
  * Single source of truth for the wear/pause toggle: the physical button and
  * a remote GL_CMD_SET_ACTIVE (see espnow_link.h) both just call this rather
@@ -36,6 +42,7 @@ static void set_active(bool new_active)
     if (new_active) {
         mpu6050_wake();
         fall_detector_init(NULL); /* fresh warmup: new wearing position/orientation */
+        edge_ai_task_cancel();    /* a result for a pre-pause impact no longer applies */
         window_capture_init(espnow_link_send_window_frag); /* the ring held pre-sleep samples */
         status_led_set_mode(STATUS_LED_MODE_AWAKE);
     } else {
@@ -53,8 +60,29 @@ static void send_sos_event(const fall_event_t *event)
     espnow_link_send_event(event);
 }
 
+/*
+ * On-pendant AI (edge_ai.c): the state machine rejected this impact, but the
+ * model trained with MindSpore says it was a fall. The pendant raises the
+ * alarm by itself, no Internet needed: it latches FALL_CONFIRMED (LED + reset
+ * flow unchanged) and sends an ai_fall event with the rejected impact's data.
+ */
+static void handle_edge_ai(const edge_ai_task_result_t *ai, const fall_event_t *rejected)
+{
+    telemetry_send_edge_ai(ai->result.probability, ai->result.fall, ai->impact_ts_ms, ai->elapsed_us);
+    if (!ai->result.fall || fall_detector_get_state() == FALL_STATE_FALL_CONFIRMED) {
+        return; /* not a fall, or an alert is already latched */
+    }
+    fall_detector_latch_confirmed();
+    fall_event_t ev = *rejected;
+    ev.type = FALL_EVENT_AI_FALL;
+    ev.state_after = FALL_STATE_FALL_CONFIRMED;
+    telemetry_send_event(&ev);
+    espnow_link_send_event(&ev);
+}
+
 void app_main(void)
 {
+    vTaskPrioritySet(NULL, MAIN_LOOP_PRIORITY);
     ESP_ERROR_CHECK(status_led_init());
     ESP_ERROR_CHECK(power_button_init());
 
@@ -76,6 +104,9 @@ void app_main(void)
     ESP_ERROR_CHECK(espnow_link_init());
     window_capture_init(espnow_link_send_window_frag);
     sos_init(send_sos_event);
+    if (edge_ai_task_init() != ESP_OK) {
+        printf("edge AI task could not start: falls are decided by the state machine only\n");
+    }
 
     /*
      * Start paused ("not worn yet") -- the wearer (or the master, remotely)
@@ -89,6 +120,7 @@ void app_main(void)
     uint32_t espnow_seq = 0;
     uint32_t loop_count = 0;
     mpu6050_data_t data;
+    fall_event_t last_rejected = { 0 }; /* impact handed to the edge AI */
     TickType_t last_wake = xTaskGetTickCount();
 
     while (1) {
@@ -138,6 +170,12 @@ void app_main(void)
                 telemetry_send_event(&event);
                 espnow_link_send_event(&event);
                 window_capture_on_event(&event); /* on resolution, starts sending the window */
+                if (event.type == FALL_EVENT_FALSE_ALARM_NOT_STILL) {
+                    last_rejected = event;
+                    if (!edge_ai_task_request()) {
+                        printf("edge AI busy or window lost: impact %" PRIu32 " left to the cloud\n", event.ts_ms);
+                    }
+                }
             }
 
             loop_count++;
@@ -156,6 +194,11 @@ void app_main(void)
             printf("MPU-6050 was asleep, re-woken. Retrying...\n");
         } else {
             printf("MPU-6050 read failed: %s\n", esp_err_to_name(err));
+        }
+
+        edge_ai_task_result_t ai;
+        if (edge_ai_task_poll(&ai)) {
+            handle_edge_ai(&ai, &last_rejected);
         }
 
         /* At most one window fragment per 10 ms loop: ~220 ms per window,
